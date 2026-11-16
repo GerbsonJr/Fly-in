@@ -11,7 +11,7 @@ install:
 	$(BIN)/pip install --upgrade pip
 	$(BIN)/pip install flake8 mypy pygame
 
-run:
+run: install
 	$(PY) main.py $(MAP)
 
 run-text:
@@ -20,12 +20,11 @@ run-text:
 debug:
 	$(PY) -m pdb main.py $(MAP)
 
-test:
-	$(PY) -m unittest discover -s tests -t .
-
 clean:
-	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
-	rm -rf .mypy_cache .pytest_cache
+	@rm -rf .mypy_cache .pytest_cache
+	@find . -type d -name "__pycache__" -exec rm -rf {} +
+	@find . -type f -name "*.pyc" -delete
+	@echo "\033[0;32mCleaned!\033[0m"
 
 fclean: clean
 	rm -rf $(VENV)
