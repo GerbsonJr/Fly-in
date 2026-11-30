@@ -4,14 +4,14 @@ BIN = $(VENV)/bin
 PY = $(shell test -x $(BIN)/python3 && echo $(BIN)/python3 || echo $(PYTHON))
 MAP ?=
 
-.PHONY: install run run-text debug test clean fclean lint lint-strict help
+.PHONY: install run run-text debug clean fclean lint lint-strict help
 
 install:
 	@test -d $(VENV) || $(PYTHON) -m venv $(VENV)
 	$(BIN)/pip install --upgrade pip
 	$(BIN)/pip install flake8 mypy pygame
 
-run: install
+run:
 	$(PY) main.py $(MAP)
 
 run-text:
