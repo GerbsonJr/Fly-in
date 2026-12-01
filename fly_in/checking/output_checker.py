@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections import Counter
 from typing import Optional, Sequence
 
+from fly_in.core.errors import FlyInError
 from fly_in.core.settings import UNLIMITED
 from fly_in.network.topology import Network
 from fly_in.core.links import Connection
 from fly_in.core.zones import ZoneType
 
 
-class CheckError(Exception):
+class CheckError(FlyInError):
     """Raised when a simulation output breaks a rule of the subject."""
 
 
@@ -68,7 +69,7 @@ class OutputChecker:
                             f"turn {turn}: D{drone} is in flight on "
                             f"'{conn.name}' and must arrive at '{dest}'"
                         )
-                    link_use[conn.key] += 1
+                    # Arrival turn: the connection is already free again.
                     where[drone] = dest
                     continue
                 current = where[drone]

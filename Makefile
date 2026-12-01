@@ -42,7 +42,6 @@ help:
 	@echo "make run          run (MAP=<file>; without MAP you choose from a list)"
 	@echo "make run-text     text only, no window (MAP=<file>)"
 	@echo "make debug        run under pdb (MAP=<file>)"
-	@echo "make test         run the unit tests (when the tests folder exists)"
 	@echo "make lint         flake8 + mypy"
 	@echo "make lint-strict  flake8 + mypy --strict"
 	@echo "make clean        remove caches"

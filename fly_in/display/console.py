@@ -2,30 +2,56 @@
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
 from fly_in.core.settings import ANSI_RESET, UNLIMITED
 from fly_in.network.topology import Network
 from fly_in.core.plan import Move
-from fly_in.core.timetable import Metrics
+from fly_in.core.timetable import Metrics, Schedule
 from fly_in.core.zones import Zone
+from fly_in.display.base import Display
 from fly_in.display.palette import Palette
-from fly_in.playback.replay import TurnSnapshot
+from fly_in.playback.replay import Replay, TurnSnapshot
 
 
-class ConsoleRenderer:
-    """Formats simulation data, optionally with ANSI colors."""
+class ConsoleRenderer(Display):
+    """Prints the simulation as text, optionally with ANSI colors."""
 
-    def __init__(self, graph: Network, use_color: bool) -> None:
+    def __init__(
+        self,
+        graph: Network,
+        schedule: Schedule,
+        nb_drones: int,
+        use_color: bool,
+        verbose: bool = False,
+    ) -> None:
         """Create a renderer.
 
         Args:
             graph: The network (used to find the color of each zone).
+            schedule: The schedule to print.
+            nb_drones: Number of drones of the map.
             use_color: Emit ANSI escape codes when True.
+            verbose: Also print the map legend and the state of every turn.
         """
         self._graph = graph
+        self._schedule = schedule
+        self._nb_drones = nb_drones
         self._use_color = use_color
+        self._verbose = verbose
         self._palette = Palette()
+
+    def run(self) -> None:
+        """Print one line per turn (plus the extras when verbose)."""
+        out = sys.stdout
+        if self._verbose:
+            out.write(self.render_legend() + "\n\n")
+        for snapshot in Replay(self._graph, self._schedule).snapshots():
+            out.write(self.format_turn(snapshot) + "\n")
+            if self._verbose:
+                out.write(self.render_board(snapshot) + "\n")
+        out.flush()
 
     def paint(self, text: str, color: Optional[str]) -> str:
         """Color ``text``; without a color the text is unchanged."""
@@ -45,9 +71,9 @@ class ConsoleRenderer:
         """Return the output line of a turn."""
         return " ".join(self.format_move(m) for m in snapshot.moves)
 
-    def render_legend(self, nb_drones: int) -> str:
+    def render_legend(self) -> str:
         """Return a description of the map (zones and connections)."""
-        lines = [f"Map: {nb_drones} drone(s)"]
+        lines = [f"Map: {self._nb_drones} drone(s)"]
         for zone in self._graph.zones:
             lines.append("  " + self._describe_zone(zone))
         for conn in self._graph.connections:
@@ -57,7 +83,7 @@ class ConsoleRenderer:
                 )
         return "\n".join(lines)
 
-    def render_board(self, snapshot: TurnSnapshot, nb_drones: int) -> str:
+    def render_board(self, snapshot: TurnSnapshot) -> str:
         """Return the state of zones and connections after a turn."""
         parts: list[str] = []
         for name, drones in snapshot.occupancy.items():
@@ -70,7 +96,7 @@ class ConsoleRenderer:
         where = "  ".join(parts) if parts else "-"
         return (
             f"    state: {where}\n"
-            f"    delivered: {snapshot.delivered}/{nb_drones}"
+            f"    delivered: {snapshot.delivered}/{self._nb_drones}"
         )
 
     @staticmethod

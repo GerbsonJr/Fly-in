@@ -81,39 +81,53 @@ zone can be seen instead of being deduced from the text.
 
 ## Example
 
-Input, `maps/custom/05_restricted_demo.txt` (a priority corridor, a restricted
-zone and a blocked zone between the start and the goal):
+Input, the provided map `maps/medium/03_priority_puzzle.txt` (a priority lane,
+a restricted zone and a shared exit with limited capacity):
 
 ```
-nb_drones: 3
-start_hub: hub 0 0 [color=green]
-hub: roof 1 1 [zone=restricted color=red]
-hub: corridor 1 -1 [zone=priority color=cyan max_drones=2]
-hub: wall 2 0 [zone=blocked color=gray]
-end_hub: goal 3 0 [color=yellow]
-connection: hub-roof
-connection: hub-corridor
-connection: hub-wall
-connection: roof-goal
-connection: corridor-goal
-connection: wall-goal
+nb_drones: 5
+
+start_hub: start 0 0 [color=green]
+hub: slow_path1 1 -1 [zone=restricted color=red]
+hub: slow_path2 2 -1 [color=red]
+hub: fast_junction 1 0 [zone=priority color=blue max_drones=2]
+hub: fast_path 2 0 [zone=priority color=blue]
+hub: merge_point 3 0 [color=yellow max_drones=3]
+end_hub: goal 4 0 [color=green]
+
+connection: start-slow_path1
+connection: start-fast_junction
+connection: slow_path1-slow_path2
+connection: slow_path2-merge_point
+connection: fast_junction-fast_path
+connection: fast_path-merge_point
+connection: merge_point-goal [max_link_capacity=2]
 ```
 
-Command: `python3 main.py maps/custom/05_restricted_demo.txt --no-gui`
+Command: `python3 main.py maps/medium/03_priority_puzzle.txt --no-gui`
 
-Expected output (3 turns):
+Expected output (6 turns, the optimum for this map):
 
 ```
-D1-corridor D2-hub-roof
-D1-goal D2-roof D3-corridor
-D2-goal D3-goal
+D1-fast_junction D2-start-slow_path1
+D1-fast_path D2-slow_path1 D3-fast_junction D4-start-slow_path1
+D1-merge_point D2-slow_path2 D3-fast_path D4-slow_path1 D5-fast_junction
+D1-goal D2-merge_point D3-merge_point D4-slow_path2 D5-fast_path
+D2-goal D3-goal D4-merge_point D5-merge_point
+D4-goal D5-goal
 ```
 
-* Turn 1: D1 enters the priority corridor; D2 starts the 2-turn move to the
-  restricted zone, so the connection `hub-roof` is printed; D3 waits.
-* Turn 2: D1 reaches the goal and is delivered; D2 arrives at `roof` (it could
-  not wait on the connection); D3 enters the corridor that D1 just left.
-* Turn 3: D2 and D3 reach the goal. The blocked zone `wall` is never used.
+* Turn 1: D1 takes the priority lane. D2 starts the 2-turn crossing to the
+  restricted zone, so the connection `start-slow_path1` is printed. The other
+  drones wait at the start (they are not printed).
+* Turn 2: D2 arrives at `slow_path1` (it cannot wait on the connection). The
+  connection is free again on that same turn, so D4 starts its own crossing.
+* Turn 4: D1 is delivered. D2 and D3 are inside `merge_point`, which holds 3
+  drones.
+* Turn 5: D2 and D3 leave through `merge_point-goal` (capacity 2 per turn) and
+  D4 and D5 take their place.
+* Drones that do not move in a turn are omitted, delivered drones disappear,
+  and the simulation stops after the turn in which the last drone arrives.
 
 ## Project structure
 
@@ -125,8 +139,7 @@ mypy.ini
 Makefile                         Make
 main.py                          entry point
 assets/                          drone_icon.png, grid_backdrop.png (window)
-maps/                            easy / medium / hard / challenger,
-                                 custom (my own valid maps), invalid (error cases)
+maps/                            the provided maps (easy / medium / hard / challenger)
 fly_in/cli.py                    Application (arguments, flow, errors)
 fly_in/core/errors.py            FlyInError (base of all the program errors)
 fly_in/core/settings.py          shared constants (UNLIMITED, tags, colors)
@@ -158,9 +171,11 @@ fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
 * A move to a restricted zone takes 2 turns. Turn 1 prints the connection in
   the direction of travel (`D1-roof1-roof2`), turn 2 prints the zone
   (`D1-roof2`). The drone cannot wait on the connection.
-* A connection is counted for every turn a drone uses it (both turns of a
-  restricted move), in both directions, so two drones never swap through a
-  capacity 1 link.
+* A connection is counted on the turn in which a drone moves along it, in both
+  directions, so two drones never swap through a capacity 1 link. A drone
+  crossing to a restricted zone uses the connection only on its departure turn:
+  the connection is free again on the turn the drone arrives, so the next drone
+  can start crossing on that same turn (subject, section VII.3).
 * `start_hub` and `end_hub` have no capacity limit (`max_drones` there is
   ignored, its value is not validated). Delivered drones are no longer tracked.
 * Drones are identical, so before printing they are renumbered by order of
@@ -176,7 +191,7 @@ fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
 1. **Space-time A\*** (`SpaceTimePlanner`): states are `(zone, turn)`;
    transitions are wait, move (1 turn) and move to a restricted zone (2 turns).
    A move is allowed only if the `Reservations` has room in the target zone
-   and on the link for each turn. The heuristic is the capacity-free shortest
+   and on the link (on the departure turn for a restricted move). The heuristic is the capacity-free shortest
    cost to the end (admissible and consistent), so the first arrival popped is
    the earliest. Ties: more priority zones, fewer waits outside the start hub.
 2. **Greedy fleet plan** (`FleetPlanner`): drones 1..N are planned one after
@@ -208,29 +223,20 @@ shows turns equal to the lower bound.
   pathfinding, fleet planning, checking, replaying and displaying each live in
   their own package.
 
-### Test maps
-
-`maps/custom/` has valid maps written for this project (one drone, parallel
-paths, zone capacity, link capacity, restricted / priority / blocked zones,
-very high capacities, an unreachable island). `maps/invalid/` has maps that
-must be refused with a clear message: bad zone type, duplicate connection,
-missing end, zero or negative capacity, unknown zone, dash in a name, missing
-`nb_drones`, disconnected start and end, same coordinates, malformed line.
-
 ### Results on the provided maps
 
-| map | drones | turns | target |
+| map | drones | turns | optimum (subject) |
 | --- | --- | --- | --- |
-| easy / linear path | 2 | 4 | <= 6 |
-| easy / simple fork | 4 | 4 | <= 8 |
-| easy / basic capacity | 4 | 4 | <= 6 |
-| medium / dead end trap | 5 | 8 | <= 12 |
-| medium / circular loop | 6 | 15 | <= 15 |
-| medium / priority puzzle | 5 | 7 | <= 12 |
-| hard / maze nightmare | 8 | 13 | <= 30 |
-| hard / capacity hell | 12 | 16 | <= 35 |
-| hard / ultimate challenge | 15 | 26 | <= 45 |
-| challenger / impossible dream | 25 | 43 | record 45 |
+| easy / linear path | 2 | 4 | 4 |
+| easy / simple fork | 4 | 4 | 4 |
+| easy / basic capacity | 4 | 4 | 4 |
+| medium / dead end trap | 5 | 8 | 8 |
+| medium / circular loop | 6 | 10 | 10 |
+| medium / priority puzzle | 5 | 6 | 6 |
+| hard / maze nightmare | 8 | 13 | 13 |
+| hard / capacity hell | 12 | 16 | 16 |
+| hard / ultimate challenge | 15 | 26 | 26 |
+| challenger / impossible dream | 25 | 43 | 43 |
 
 ### Complexity
 
@@ -250,10 +256,28 @@ missing end, zero or negative capacity, unknown zone, dash in a name, missing
 
 ## Resources
 
+### References
+
 * D. Silver, *Cooperative Pathfinding* (space-time A\* with a reservation
   table), AIIDE 2005.
-* Python documentation: `heapq`, `dataclasses`, `unittest`, `argparse`.
+* Python documentation: `heapq`, `dataclasses`, `abc`, `unittest`, `argparse`.
 * PEP 8, PEP 257, PEP 484; mypy and pygame documentation.
 
-## AI usage
+### How AI was used
 
+<!-- Adapt this text so it is true for you: add the parts you wrote or
+     changed yourself and how you reviewed everything. -->
+
+An AI assistant (Claude, by Anthropic) was used for these tasks:
+
+* designing the architecture: the packages and the classes of `fly_in/`;
+* writing the code: the map parser, the network model, the reservation table,
+  the space-time pathfinding, the fleet planner, the independent output
+  checker, and the terminal and pygame views;
+* writing the unit tests (not part of this repository) and this README;
+* generating the drone icon and the background shading used by the window;
+* reviewing the code against the subject and the evaluation sheet.
+
+The result was checked with the provided maps, an independent output checker
+that re-reads the printed simulation, unit tests, random maps, flake8 and
+mypy.

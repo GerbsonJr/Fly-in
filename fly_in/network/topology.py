@@ -5,11 +5,12 @@ from __future__ import annotations
 import heapq
 from typing import NamedTuple, Optional
 
+from fly_in.core.errors import FlyInError
 from fly_in.core.links import Connection
 from fly_in.core.zones import Zone
 
 
-class NetworkError(ValueError):
+class NetworkError(FlyInError):
     """Raised when the network is built in an inconsistent way."""
 
 
@@ -53,7 +54,8 @@ class Network:
         """Add a zone to the graph.
 
         Raises:
-            NetworkError: On duplicated names or duplicated start/end hubs.
+            NetworkError: On duplicated names, zones at the same
+                coordinates, or duplicated start/end hubs.
         """
         if zone.name in self._zones:
             raise NetworkError(f"duplicate zone name '{zone.name}'")

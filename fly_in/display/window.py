@@ -10,6 +10,7 @@ import pygame
 from fly_in.network.topology import Network
 from fly_in.core.timetable import Schedule
 from fly_in.core.zones import Zone, ZoneType
+from fly_in.display.base import Display
 from fly_in.display.errors import DisplayError
 from fly_in.display.geometry import FleetTimeline, Layout
 from fly_in.display.palette import Palette
@@ -17,7 +18,7 @@ from fly_in.display.palette import Palette
 Color = tuple[int, int, int]
 
 
-class WindowRenderer:
+class WindowRenderer(Display):
     """Draws the network and the drones, one turn at a time.
 
     The animation starts by itself. Keys: RIGHT / LEFT step forward /

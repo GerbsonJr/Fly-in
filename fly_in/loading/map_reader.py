@@ -11,11 +11,12 @@ from fly_in.core.settings import (
     ZONE_PREFIXES,
 )
 from fly_in.network.topology import Network, NetworkError
+from fly_in.core.errors import FlyInError
 from fly_in.core.links import Connection
 from fly_in.core.zones import Zone, ZoneType
 
 
-class ParseError(Exception):
+class ParseError(FlyInError):
     """Invalid map file; the message includes the line and the cause."""
 
     def __init__(self, message: str, line_no: Optional[int] = None) -> None:

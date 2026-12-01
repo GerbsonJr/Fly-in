@@ -11,8 +11,10 @@ class Reservations:
     Occupancy of a zone at turn ``t`` is the number of drones inside it
     right after turn ``t``; drones leaving a zone during turn ``t`` do not
     count, which frees capacity for drones entering during the same turn.
-    A drone using a connection (also in flight) counts on that connection
-    for every turn of its movement, whatever the direction.
+    A drone counts on a connection during the turn in which it moves along
+    it, whatever the direction. A drone in flight toward a restricted zone
+    counts only on its departure turn: the connection is free again on the
+    turn the drone arrives.
 
     Zones without a limit (start and end hubs) are never stored.
     """

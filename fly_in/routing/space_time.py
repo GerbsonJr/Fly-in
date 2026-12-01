@@ -6,6 +6,7 @@ import heapq
 import random
 from typing import Optional
 
+from fly_in.core.errors import FlyInError
 from fly_in.core.plan import Move, Route
 from fly_in.core.settings import UNLIMITED
 from fly_in.core.zones import ZoneType
@@ -15,7 +16,7 @@ from fly_in.network.topology import Network
 StateKey = tuple[str, int]
 
 
-class SchedulingError(Exception):
+class SchedulingError(FlyInError):
     """Raised when no valid schedule can be produced."""
 
 
@@ -24,7 +25,8 @@ class SpaceTimePlanner:
 
     The search runs on the time-expanded graph whose states are
     ``(zone, turn)``. Waiting, moving to a zone (1 turn) and moving to a
-    restricted zone (2 turns, link busy during both) are the transitions.
+    restricted zone (2 turns, the link is busy on the first turn only) are
+    the transitions.
     A* is used with the capacity-free distance to the end as an admissible
     and consistent heuristic. Among routes with the same arrival turn it
     prefers priority zones, then fewer waits outside the start hub.
@@ -120,10 +122,6 @@ class SpaceTimePlanner:
                                      turn + 1):
                     continue
                 arrive = turn + hop.cost
-                if hop.cost == 2 and not link_has_room(
-                    hop.link_key, hop.link_capacity, turn + 2
-                ):
-                    continue
                 if not zone_has_room(hop.name, hop.capacity, arrive):
                     continue
                 extra = hop_weight[hop.name]
@@ -183,8 +181,9 @@ class SpaceTimePlanner:
                          zone_b, True)
                 )
                 route.moves.append(Move(turn_b, drone_id, zone_b, zone_b))
+                # The connection is busy on the departure turn only: it is
+                # free again on the turn the drone arrives (subject VII.3).
                 route.link_uses.append((conn.key, turn_a + 1))
-                route.link_uses.append((conn.key, turn_b))
             if limited:
                 route.zone_stays.append((zone_b, turn_b))
         return route
