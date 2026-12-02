@@ -102,7 +102,7 @@ class Application:
                 schedule.to_lines()
             )
             ConsoleRenderer(
-                data.graph, schedule, data.nb_drones, self._use_color()
+                data.graph, schedule, self._use_color()
             ).run()
             if not args.no_gui:
                 self._show_window(data.graph, schedule, data.nb_drones)

@@ -1,23 +1,10 @@
-"""The schedule of the whole fleet and its metrics."""
+"""The schedule of the whole fleet."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Sequence
 
 from fly_in.core.plan import Move, Route
-
-
-@dataclass(frozen=True)
-class Metrics:
-    """Optional evaluation metrics of a schedule."""
-
-    turns: int
-    nb_drones: int
-    avg_turns_per_drone: float
-    total_path_cost: int
-    avg_moves_per_turn: float
-    max_moves_in_a_turn: int
 
 
 class Schedule:
@@ -88,21 +75,3 @@ class Schedule:
                 Route(new_id, shift[route.arrival - 1], moves)
             )
         return Schedule(routes)
-
-    def metrics(self) -> Metrics:
-        """Compute the secondary evaluation metrics."""
-        rows = self.moves_by_turn()
-        total_moves = sum(len(row) for row in rows)
-        turns = self.turns
-        count = len(self._routes)
-        return Metrics(
-            turns=turns,
-            nb_drones=count,
-            avg_turns_per_drone=(
-                sum(route.arrival for route in self._routes) / count
-                if count else 0.0
-            ),
-            total_path_cost=total_moves,
-            avg_moves_per_turn=total_moves / turns if turns else 0.0,
-            max_moves_in_a_turn=max((len(row) for row in rows), default=0),
-        )

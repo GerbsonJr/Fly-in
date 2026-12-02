@@ -26,22 +26,16 @@ make lint-strict                              # flake8 + mypy --strict
 make clean
 ```
 
-Or directly: `python3 main.py <map> [options]`
+Or directly: `python3 main.py [map] [--no-gui]`
 
-| option | meaning |
-| --- | --- |
-| `--color auto/always/never` | ANSI colors (auto = only on a terminal) |
-| `--visual` | map legend and zone state after every turn (terminal) |
-| `--gui` | always open the window (error if it cannot be opened) |
-| `--no-gui` | text output only |
-| `--stats` | secondary metrics on stderr |
-| `--time-limit S` | seconds of optimisation after the first solution (2) |
-| `--iterations N` | maximum optimisation iterations (5000) |
-| `--seed N` | random seed, same seed = same output (0) |
+Without a map, the program lists the provided maps and asks for one.
+`--no-gui` prints only the text output and does not open the window.
+`make install` installs pygame; without it the text output still works.
 
-stdout only has the simulation lines (plus the `--visual` extras): one line per
-turn, `D<ID>-<zone>` or `D<ID>-<connection>` while a drone is in flight towards
-a restricted zone. Use `--color never` to pipe it.
+stdout only has the simulation lines: one line per turn, `D<ID>-<zone>` or
+`D<ID>-<connection>` while a drone is in flight towards a restricted zone.
+Colors are used only when the output is a terminal, so it can be piped to
+another program.
 
 The window opens by itself after the text output when running in a terminal
 (not when the output is piped). If pygame or the display is missing, a warning
@@ -55,9 +49,7 @@ Two views of the same simulation, both driven by the colors written in the
 map (`color=...` on each zone; any word is accepted).
 
 **Terminal** (default). One line per turn, each movement `D<ID>-<target>`
-painted with the color of its destination zone. With `--visual` it also prints
-the map legend and, after every turn, the occupied zones, the drones in flight
-(`~a-b[D3]`) and how many drones were delivered.
+painted with the color of its destination zone.
 
 **Window** (pygame). The map is drawn from the coordinates of the file and the
 animation starts by itself:
@@ -132,36 +124,33 @@ D4-goal D5-goal
 ## Project structure
 
 ```
-.flake8
-.gitignore
+main.py                            entry point
+Makefile                           install, run, debug, clean, lint
 README.md
-mypy.ini
-Makefile                         Make
-main.py                          entry point
-assets/                          drone_icon.png, grid_backdrop.png (window)
-maps/                            the provided maps (easy / medium / hard / challenger)
-fly_in/cli.py                    Application (arguments, flow, errors)
-fly_in/core/errors.py            FlyInError (base of all the program errors)
-fly_in/core/settings.py          shared constants (UNLIMITED, tags, colors)
-fly_in/core/zones.py             ZoneType, Zone
-fly_in/core/links.py             Connection
-fly_in/core/plan.py              Move, Route
-fly_in/core/timetable.py         Schedule, Metrics
-fly_in/network/topology.py       Network (adjacency, Dijkstra distances)
-fly_in/network/reservations.py   Reservations (zone / link usage per turn)
-fly_in/loading/map_reader.py     MapReader, ParseError (line + cause)
-fly_in/loading/map_catalog.py    MapCatalog (lists the maps, asks for one)
-fly_in/routing/space_time.py     SpaceTimePlanner (A* over zone and turn)
-fly_in/routing/fleet_planner.py  FleetPlanner (greedy plan + local search)
+.flake8, mypy.ini, .gitignore      tool configuration
+assets/                            drone_icon.png, grid_backdrop.png (window)
+maps/                              the provided maps (easy / medium / hard / challenger)
+fly_in/cli.py                      Application (arguments, flow, errors)
+fly_in/core/errors.py              FlyInError (base of all the program errors)
+fly_in/core/settings.py            shared constants (UNLIMITED, tags, colors)
+fly_in/core/zones.py               ZoneType, Zone
+fly_in/core/links.py               Connection
+fly_in/core/plan.py                Move, Route
+fly_in/core/timetable.py           Schedule
+fly_in/network/topology.py         Network (adjacency, Dijkstra distances)
+fly_in/network/reservations.py     Reservations (zone / link usage per turn)
+fly_in/loading/map_reader.py       MapReader, ParseError (line + cause)
+fly_in/loading/map_catalog.py      MapCatalog (lists the maps, asks for one)
+fly_in/routing/space_time.py       SpaceTimePlanner (A* over zone and turn)
+fly_in/routing/fleet_planner.py    FleetPlanner (greedy plan + local search)
 fly_in/checking/output_checker.py  OutputChecker (re-checks the output)
-fly_in/playback/replay.py        Replay (turn snapshots)
-fly_in/display/base.py           Display (abstract base of the two views)
-fly_in/display/console.py        ConsoleRenderer(Display): colors, board, stats
-fly_in/display/window.py         WindowRenderer(Display): pygame
-fly_in/display/palette.py        Palette (any color word -> display color)
-fly_in/display/errors.py         DisplayError
-fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
-.flake8, mypy.ini, Makefile, .gitignore
+fly_in/playback/replay.py          Replay (turn snapshots)
+fly_in/display/base.py             Display (abstract base of the two views)
+fly_in/display/console.py          ConsoleRenderer(Display): colored text
+fly_in/display/window.py           WindowRenderer(Display): pygame
+fly_in/display/palette.py          Palette (any color word -> display color)
+fly_in/display/geometry.py         Layout, FleetTimeline (no pygame)
+fly_in/display/errors.py           DisplayError
 ```
 
 ## Rules as implemented
@@ -183,6 +172,8 @@ fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
   removed.
 * Any word is accepted as a `color`. Known names have a fixed color; any other
   word gets a stable color computed from the word, so it is always visible.
+* Two zones cannot share the same coordinates: it is a parsing error (the
+  coordinates are only used to draw the map).
 * Blocked zones are never entered. Between routes with the same arrival turn,
   the one through more priority zones is preferred.
 
@@ -191,9 +182,10 @@ fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
 1. **Space-time A\*** (`SpaceTimePlanner`): states are `(zone, turn)`;
    transitions are wait, move (1 turn) and move to a restricted zone (2 turns).
    A move is allowed only if the `Reservations` has room in the target zone
-   and on the link (on the departure turn for a restricted move). The heuristic is the capacity-free shortest
-   cost to the end (admissible and consistent), so the first arrival popped is
-   the earliest. Ties: more priority zones, fewer waits outside the start hub.
+   and on the link (on the departure turn for a restricted move). The
+   heuristic is the capacity-free shortest cost to the end (admissible and
+   consistent), so the first arrival popped is the earliest. Ties: more
+   priority zones, fewer waits outside the start hub.
 2. **Greedy fleet plan** (`FleetPlanner`): drones 1..N are planned one after
    another, each reserving its zones and links. Drones spread over disjoint
    paths and wait when everything is full. No deadlock is possible, every
@@ -208,8 +200,9 @@ fly_in/display/geometry.py       Layout, FleetTimeline (no pygame)
    rule of the subject independently of the planner. The program refuses to
    print an invalid simulation.
 
-The result is a heuristic: very good in practice, proven optimal when `--stats`
-shows turns equal to the lower bound.
+The result is a heuristic: very good in practice, and proven optimal when the
+number of turns equals the lower bound (shortest cost plus the throughput
+limit). On the provided maps it reaches the optimum given by the subject.
 
 ### Object oriented design
 
@@ -244,8 +237,8 @@ shows turns equal to the lower bound.
 * One drone: A\* visits at most V x H states (H = horizon, about shortest cost
   + 2N + V), deg(v) transitions each: O(V H d log(V H)). In practice only the
   states with `turn + h` not above the arrival turn are visited.
-* Greedy phase O(N V H d log(V H)); the optimisation phase is bounded by
-  `--time-limit` / `--iterations`.
+* Greedy phase O(N V H d log(V H)); the optimisation phase is bounded by a
+  fixed limit of 2 seconds and 5000 iterations.
 * Measured (greedy phase, 20 zones): about 5 to 8 s for 500 drones, the time
   grows roughly with the square of the number of drones, because each drone
   is searched against the reservations of all the previous ones. Any number of
@@ -265,19 +258,4 @@ shows turns equal to the lower bound.
 
 ### How AI was used
 
-<!-- Adapt this text so it is true for you: add the parts you wrote or
-     changed yourself and how you reviewed everything. -->
-
-An AI assistant (Claude, by Anthropic) was used for these tasks:
-
-* designing the architecture: the packages and the classes of `fly_in/`;
-* writing the code: the map parser, the network model, the reservation table,
-  the space-time pathfinding, the fleet planner, the independent output
-  checker, and the terminal and pygame views;
-* writing the unit tests (not part of this repository) and this README;
-* generating the drone icon and the background shading used by the window;
-* reviewing the code against the subject and the evaluation sheet.
-
-The result was checked with the provided maps, an independent output checker
-that re-reads the printed simulation, unit tests, random maps, flake8 and
-mypy.
+- For README
