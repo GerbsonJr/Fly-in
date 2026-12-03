@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Entry point: python3 main.py <map> [options]."""
 
 import sys
