@@ -60,7 +60,6 @@ class WindowRenderer(Display):
         self._font: Optional[pygame.font.Font] = None
         self._small: Optional[pygame.font.Font] = None
 
-    # ------------------------------------------------------------ public
     def run(self) -> None:
         """Open the window and run the event loop until it is closed."""
         try:
@@ -72,7 +71,6 @@ class WindowRenderer(Display):
         finally:
             pygame.quit()
 
-    # ----------------------------------------------------------- helpers
     def _setup(self) -> None:
         """Create the window, the fonts and load the assets."""
         self._screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT))
@@ -175,7 +173,6 @@ class WindowRenderer(Display):
             return int(30 * scale)
         return int((16 + 3 * min(zone.max_drones, 5)) * scale)
 
-    # ----------------------------------------------------------- drawing
     def _draw(self, progress: float) -> None:
         """Draw one complete frame."""
         screen = self._screen

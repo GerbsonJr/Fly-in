@@ -5,4 +5,8 @@ import sys
 from fly_in.cli import Application
 
 if __name__ == "__main__":
-    sys.exit(Application().run())
+    try:
+        sys.exit(Application().run())
+
+    except BaseException:
+        print("Close Program !!")

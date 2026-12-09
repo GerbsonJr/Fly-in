@@ -47,7 +47,7 @@ class MapReader:
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 text = handle.read()
-        except (OSError, UnicodeDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, PermissionError) as exc:
             raise ParseError(f"cannot read '{path}': {exc}") from exc
         return self.parse_text(text)
 
@@ -92,7 +92,6 @@ class MapReader:
             raise ParseError(f"end of file reached: {exc}") from exc
         return MapData(nb_drones, graph)
 
-    # ---------------------------------------------------------- helpers
     @staticmethod
     def _parse_nb_drones(line: str, line_no: int) -> int:
         """Parse the mandatory first line ``nb_drones: <n>``."""

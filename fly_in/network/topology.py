@@ -49,7 +49,6 @@ class Network:
         self._hops: dict[str, list[Hop]] = {}
         self._positions: dict[tuple[int, int], str] = {}
 
-    # ------------------------------------------------------------ building
     def add_zone(self, zone: Zone) -> None:
         """Add a zone to the graph.
 
@@ -100,7 +99,6 @@ class Network:
         self._adjacency[zone_b.name].append((zone_a, connection))
         self._hops.clear()
 
-    # ------------------------------------------------------------- queries
     @property
     def zones(self) -> list[Zone]:
         """Return all zones in definition order."""

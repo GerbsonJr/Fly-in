@@ -99,7 +99,6 @@ class OutputChecker:
                 f"simulation ended with undelivered drones: {missing}"
             )
 
-    # ----------------------------------------------------------- helpers
     @staticmethod
     def _split_token(token: str, turn: int) -> tuple[int, str]:
         """Split ``D<ID>-<target>`` into the id and the target."""
