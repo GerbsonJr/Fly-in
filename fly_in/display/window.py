@@ -265,8 +265,6 @@ class WindowRenderer(Display):
         before = self._timeline.poses(self._previous)
         after = self._timeline.poses(self._turn)
         for drone, pose in after.items():
-            if pose.delivered:
-                continue
             end = self._screen_pos(pose.x, pose.y, pose.slot, pose.count)
             old = before.get(drone)
             if old is None or old.delivered:

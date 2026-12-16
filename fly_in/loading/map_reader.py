@@ -9,6 +9,7 @@ from fly_in.core.settings import (
     ALLOWED_CONN_TAGS,
     ALLOWED_HUB_TAGS,
     ZONE_PREFIXES,
+    ALLOWED_COLOR,
 )
 from fly_in.network.topology import Network, NetworkError
 from fly_in.core.errors import FlyInError
@@ -47,7 +48,7 @@ class MapReader:
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 text = handle.read()
-        except (OSError, UnicodeDecodeError, PermissionError) as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             raise ParseError(f"cannot read '{path}': {exc}") from exc
         return self.parse_text(text)
 
@@ -140,6 +141,10 @@ class MapReader:
                 raise ParseError(f"unknown metadata key '{key}'", line_no)
             if key in meta:
                 raise ParseError(f"duplicated metadata key '{key}'", line_no)
+            if key == "color":
+                if value not in ALLOWED_COLOR:
+                    raise ParseError(
+                        f"unknown metadata value '{value}'", line_no)
             meta[key] = value
         return text[:start].strip(), meta
 
@@ -155,6 +160,10 @@ class MapReader:
     def _parse_zone(self, prefix: str, rest: str, line_no: int) -> Zone:
         """Build a Zone from a start_hub / end_hub / hub line."""
         main, meta = self._split_metadata(rest, ALLOWED_HUB_TAGS, line_no)
+        if prefix == "start_hub" or prefix == "end_hub":
+            if "max_drones" in meta:
+                raise ParseError(
+                    f"Not expected 'max_drones' in {prefix}", line_no)
         tokens = main.split()
         if len(tokens) != 3:
             raise ParseError(

@@ -26,8 +26,12 @@ clean:
 	@find . -type f -name "*.pyc" -delete
 	@echo "\033[0;32mCleaned!\033[0m"
 
-fclean: clean
-	rm -rf $(VENV)
+fclean:
+	@rm -rf $(VENV)
+	@rm -rf .mypy_cache .pytest_cache
+	@find . -type d -name "__pycache__" -exec rm -rf {} +
+	@find . -type f -name "*.pyc" -delete
+	@echo "\033[0;32mCleaned!\033[0m"
 
 lint:
 	$(PY) -m flake8 .

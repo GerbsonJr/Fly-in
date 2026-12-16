@@ -14,6 +14,12 @@ UNLIMITED: int = 10 ** 9
 ZONE_PREFIXES: tuple[str, ...] = ("start_hub", "end_hub", "hub")
 ALLOWED_HUB_TAGS: tuple[str, ...] = ("zone", "color", "max_drones")
 ALLOWED_CONN_TAGS: tuple[str, ...] = ("max_link_capacity",)
+ALLOWED_COLOR: tuple[str, ...] = ("black", "red", "green", "yellow", "blue",
+                                  "magenta", "cyan", "white", "gray",
+                                  "grey", "orange", "purple", "violet",
+                                  "pink", "brown", "gold", "lime", "maroon",
+                                  "crimson", "teal", "navy", "darkred",
+                                  "rainbow")
 
 ANSI_RESET: str = "\033[0m"
 
